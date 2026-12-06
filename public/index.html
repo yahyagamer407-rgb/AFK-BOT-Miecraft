@@ -1,0 +1,607 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>لوحة تحكم بوتات ماينكرافت</title>
+  <script src="/socket.io/socket.io.js"></script>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --card-light: #334155;
+      --primary: #10b981;
+      --primary-hover: #059669;
+      --danger: #ef4444;
+      --warning: #f59e0b;
+      --info: #3b82f6;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+    }
+
+    * { box-sizing: border-box; font-family: 'Segoe UI', Tahoma, sans-serif; }
+    body {
+      margin: 0;
+      background-color: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+    }
+
+    .container {
+      max-width: 900px;
+      margin: 0 auto;
+      padding: 20px;
+    }
+
+    .card {
+      background: var(--card);
+      border-radius: 12px;
+      padding: 20px;
+      box-shadow: 0 4px 15px rgba(0,0,0,0.3);
+      margin-bottom: 20px;
+      border: 1px solid #334155;
+    }
+
+    h1, h2, h3 { margin-top: 0; }
+
+    input, button {
+      padding: 10px 14px;
+      border-radius: 8px;
+      border: 1px solid #475569;
+      font-size: 15px;
+      outline: none;
+    }
+
+    input {
+      background: #0f172a;
+      color: var(--text);
+      width: 100%;
+      margin-bottom: 12px;
+    }
+
+    input:focus { border-color: var(--primary); }
+
+    button {
+      cursor: pointer;
+      border: none;
+      font-weight: bold;
+      transition: 0.2s;
+      color: white;
+    }
+
+    .btn-primary { background: var(--primary); }
+    .btn-primary:hover { background: var(--primary-hover); }
+    .btn-danger { background: var(--danger); }
+    .btn-info { background: var(--info); }
+    .btn-warning { background: var(--warning); color: #000; }
+    .btn-secondary { background: var(--card-light); }
+
+    .hidden { display: none !important; }
+        .skin-head {
+      width: 64px;
+      height: 64px;
+      border-radius: 8px;
+      border: 2px solid #475569;
+      image-rendering: pixelated;
+      background: #0f172a;
+      object-fit: cover;
+    }
+
+    .bots-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+      gap: 20px;
+      margin-top: 20px;
+    }
+
+    .bot-card {
+      background: var(--card);
+      border: 1px solid #334155;
+      border-radius: 12px;
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+
+    .bot-header {
+      display: flex;
+      align-items: center;
+      gap: 15px;
+      margin-bottom: 15px;
+    }
+
+    .bot-actions {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr;
+      gap: 8px;
+    }
+
+    .status-badge {
+      display: inline-block;
+      padding: 4px 10px;
+      border-radius: 20px;
+      font-size: 13px;
+      font-weight: bold;
+    }
+    .status-online { background: rgba(16, 185, 129, 0.2); color: #34d399; }
+    .status-connecting { background: rgba(245, 158, 11, 0.2); color: #fbbf24; }
+    .status-offline { background: rgba(239, 68, 68, 0.2); color: #f87171; }
+
+    .row-flex {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+    }
+    .row-flex input { margin-bottom: 0; }
+
+    .msg-list {
+      list-style: none;
+      padding: 0;
+      margin: 12px 0;
+    }
+    .msg-list li {
+      background: #0f172a;
+      padding: 10px;
+      border-radius: 8px;
+      margin-bottom: 8px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border: 1px solid #334155;
+    }
+
+    .logs-box {
+      background: #020617;
+      border: 1px solid #334155;
+      border-radius: 8px;
+      padding: 12px;
+      height: 180px;
+      overflow-y: auto;
+      font-family: monospace;
+      font-size: 13px;
+      color: #e2e8f0;
+      margin-bottom: 10px;
+    }
+    .log-line { margin-bottom: 6px; border-bottom: 1px solid #1e293b; padding-bottom: 4px; }
+
+    .topbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 20px;
+      background: var(--card);
+      padding: 12px 20px;
+      border-radius: 12px;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+
+  <div id="auth-view" class="card" style="max-width: 420px; margin: 60px auto;">
+    <h2 style="text-align: center;">🔐 تسجيل الدخول</h2>
+    <p id="auth-hint" style="color: var(--muted); text-align: center; font-size: 14px;">
+      أدخل اسم مستخدم وكلمة مرور لحفظ حسابك على هذا الجهاز.
+    </p>
+    <label>اسم المستخدم (Username):</label>
+    <input type="text" id="auth-user" placeholder="اكتب اسم المستخدم..." />
+    
+    <label>كلمة المرور (Password):</label>
+    <input type="password" id="auth-pass" placeholder="اكتب كلمة المرور..." />
+    
+    <button class="btn-primary" style="width: 100%;" onclick="handleLogin()">دخول</button>
+    <p id="auth-error" style="color: var(--danger); text-align: center; margin-top: 10px;"></p>
+  </div>
+
+  <div id="dashboard-view" class="hidden">
+    <div class="topbar">
+      <div>
+        <strong>👤 مرحباً، <span id="display-username"></span></strong>
+      </div>
+      <div class="row-flex">
+        <button id="add-bot-btn" class="btn-primary" onclick="addNewBot()">إضافة بوت +</button>
+        <button class="btn-secondary" onclick="logout()">تسجيل خروج</button>
+      </div>
+    </div>
+
+    <div id="limit-msg" style="color: var(--warning); font-size: 14px; margin-bottom: 10px;" class="hidden">
+      ⚠️ لقد وصلت إلى الحد الأقصى لصناعة البوتات (2 بوتات كحد أقصى).
+    </div>
+
+    <div id="bots-container" class="bots-grid"></div>
+  </div>
+
+  <div id="settings-view" class="hidden">
+    <div class="topbar">
+      <button class="btn-secondary" onclick="backToDashboard()">🔙 رجوع للقائمة</button>
+      <strong>⚙️ إعدادات البوت</strong>
+    </div>
+
+    <div class="card">
+      <div class="bot-header">
+        <img id="set-head-img" class="skin-head" src="" alt="Skin Head" />
+        <div>
+          <h3 id="set-title-name" style="margin-bottom: 5px;">AFK BOT</h3>
+          <span id="set-status-badge" class="status-badge status-offline">غير متصل</span>
+        </div>
+      </div>
+
+      <label>اسم البوت (الافتراضي AFK BOT):</label>
+      <input type="text" id="set-name" oninput="saveCurrentSettings()" placeholder="AFK BOT" />
+
+      <label>IP السيرفر:</label>
+      <input type="text" id="set-ip" oninput="saveCurrentSettings()" placeholder="مثال: play.maghribcraft.net" />
+
+      <label>البورت (Port):</label>
+      <input type="number" id="set-port" oninput="saveCurrentSettings()" placeholder="25565" />
+
+      <label>إصدار السيرفر (ليدخل بدون ViaBackwards):</label>
+      <input type="text" id="set-version" oninput="saveCurrentSettings()" placeholder="مثال: 1.21.11 أو 1.20.4 أو 1.16.5" />
+            <hr style="border-color: #334155; margin: 20px 0;" />
+
+      <h3>💬 الرسائل التلقائية (بلا حدود)</h3>
+      <div class="row-flex">
+        <input type="text" id="new-auto-msg" placeholder="اكتب الرسالة التلقائية..." style="flex: 2;" />
+        <input type="number" id="new-auto-sec" placeholder="الثواني (مثال: 30)" style="flex: 1;" min="1" />
+        <button class="btn-primary" onclick="addAutoMessage()">إضافة الرسالة</button>
+      </div>
+      <ul id="auto-msg-list" class="msg-list"></ul>
+
+      <hr style="border-color: #334155; margin: 20px 0;" />
+
+      <h3>👕 سكن البوت (صورة سكن ماينكرافت PNG)</h3>
+      <input type="file" id="skin-upload" accept="image/png, image/jpeg" onchange="handleSkinUpload(event)" />
+
+      <hr style="border-color: #334155; margin: 20px 0;" />
+
+      <h3>📡 سجل الاتصال (هل دخل / فشل) وإرسال رسالة</h3>
+      <div id="set-logs" class="logs-box"></div>
+
+      <div class="row-flex">
+        <input type="text" id="manual-chat-input" placeholder="اكتب رسالة لإرسالها بصفتك البوت عندما يكون أونلاين..." />
+        <button class="btn-info" onclick="sendManualChat()">إرسال</button>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+  const socket = io();
+
+  function createDefaultSteveHead() {
+    const c = document.createElement('canvas');
+    c.width = 64; c.height = 64;
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = '#b58463'; ctx.fillRect(0, 0, 64, 64);
+    ctx.fillStyle = '#4a3018'; ctx.fillRect(0, 0, 64, 16);
+    ctx.fillRect(0, 16, 8, 8); ctx.fillRect(56, 16, 8, 8);
+    ctx.fillStyle = '#ffffff'; ctx.fillRect(8, 32, 16, 8); ctx.fillRect(40, 32, 16, 8);
+    ctx.fillStyle = '#493896'; ctx.fillRect(16, 32, 8, 8); ctx.fillRect(40, 32, 8, 8);
+    ctx.fillStyle = '#6e452e'; ctx.fillRect(24, 40, 16, 8);
+    ctx.fillStyle = '#854c30'; ctx.fillRect(16, 48, 32, 8);
+    return c.toDataURL();
+  }
+
+  const DEFAULT_STEVE_HEAD = createDefaultSteveHead();
+
+  function extractHeadFromSkin(imageSrc, callback) {
+    const img = new Image();
+    img.onload = () => {
+      const canvas = document.createElement('canvas');
+      canvas.width = 64;
+      canvas.height = 64;
+      const ctx = canvas.getContext('2d');
+      ctx.imageSmoothingEnabled = false;
+      const scale = img.width / 64;
+      ctx.drawImage(img, 8 * scale, 8 * scale, 8 * scale, 8 * scale, 0, 0, 64, 64);
+      ctx.drawImage(img, 40 * scale, 8 * scale, 8 * scale, 8 * scale, 0, 0, 64, 64);
+      callback(canvas.toDataURL());
+    };
+    img.src = imageSrc;
+  }
+
+  let appData = JSON.parse(localStorage.getItem('mc_bot_app_v2')) || {
+    account: null,
+    loggedIn: false,
+    bots: []
+  };
+
+  let currentEditingBotId = null;
+
+  function saveData() {
+    localStorage.setItem('mc_bot_app_v2', JSON.stringify(appData));
+  }
+    function init() {
+    if (appData.account) {
+      document.getElementById('auth-hint').innerText =
+        `يوجد حساب مسجل على هذا الجهاز (${appData.account.username}). أدخل بياناتك للدخول.`;
+    }
+    if (appData.loggedIn && appData.account) {
+      showDashboard();
+    } else {
+      document.getElementById('auth-view').classList.remove('hidden');
+    }
+  }
+
+  function handleLogin() {
+    const u = document.getElementById('auth-user').value.trim();
+    const p = document.getElementById('auth-pass').value.trim();
+    const err = document.getElementById('auth-error');
+
+    if (!u || !p) {
+      err.innerText = 'يرجى كتابة اسم المستخدم وكلمة المرور.';
+      return;
+    }
+
+    if (!appData.account) {
+      appData.account = { username: u, password: p };
+      appData.loggedIn = true;
+      saveData();
+      err.innerText = '';
+      showDashboard();
+    } else {
+      if (appData.account.username === u && appData.account.password === p) {
+        appData.loggedIn = true;
+        saveData();
+        err.innerText = '';
+        showDashboard();
+      } else {
+        err.innerText = '❌ اسم المستخدم أو كلمة المرور غير صحيحة لهذا الجهاز!';
+      }
+    }
+  }
+
+  function logout() {
+    appData.loggedIn = false;
+    saveData();
+    location.reload();
+  }
+
+  function showDashboard() {
+    document.getElementById('auth-view').classList.add('hidden');
+    document.getElementById('settings-view').classList.add('hidden');
+    document.getElementById('dashboard-view').classList.remove('hidden');
+    document.getElementById('display-username').innerText = appData.account.username;
+    renderBots();
+  }
+
+  function addNewBot() {
+    if (appData.bots.length >= 2) {
+      alert('الحد الأقصى لصناعة البوتات هو 2 فقط!');
+      return;
+    }
+
+    const newBot = {
+      id: 'bot_' + Date.now(),
+      name: 'AFK BOT',
+      ip: '',
+      port: '25565',
+      version: '1.21.11',
+      headImg: DEFAULT_STEVE_HEAD,
+      status: 'غير متصل',
+      autoMessages: [],
+      logs: ['جاهز للتشغيل. اضبط الإعدادات ثم اضغط تشغيل.']
+    };
+
+    appData.bots.push(newBot);
+    saveData();
+    renderBots();
+  }
+
+  function renderBots() {
+    const container = document.getElementById('bots-container');
+    const addBtn = document.getElementById('add-bot-btn');
+    const limitMsg = document.getElementById('limit-msg');
+
+    if (appData.bots.length >= 2) {
+      addBtn.disabled = true;
+      addBtn.style.opacity = '0.5';
+      limitMsg.classList.remove('hidden');
+    } else {
+      addBtn.disabled = false;
+      addBtn.style.opacity = '1';
+      limitMsg.classList.add('hidden');
+    }
+
+    container.innerHTML = '';
+
+    appData.bots.forEach(bot => {
+      const isRunning = bot.status === 'متصل' || bot.status === 'يحاول الاتصال' || bot.status === 'اعادة الاتصال';
+      const statusClass = bot.status === 'متصل' ? 'status-online' :
+                          (bot.status === 'غير متصل' ? 'status-offline' : 'status-connecting');
+
+      const card = document.createElement('div');
+      card.className = 'bot-card';
+      card.innerHTML = `
+        <div class="bot-header">
+          <img class="skin-head" src="${bot.headImg}" alt="head" />
+          <div>
+            <h3 style="margin:0 0 6px 0;">${bot.name}</h3>
+            <span class="status-badge ${statusClass}">${bot.status}</span>
+          </div>
+        </div>
+        <div class="bot-actions">
+          <button class="${isRunning ? 'btn-warning' : 'btn-primary'}" onclick="toggleBot('${bot.id}')">
+            ${isRunning ? '⏹ إيقاف' : '▶ تشغيل'}
+          </button>
+          <button class="btn-info" onclick="openSettings('${bot.id}')">⚙️ الإعدادات</button>
+          <button class="btn-danger" onclick="deleteBot('${bot.id}')">🗑 حذف</button>
+        </div>
+      `;
+      container.appendChild(card);
+    });
+  }
+
+  function toggleBot(botId) {
+    const bot = appData.bots.find(b => b.id === botId);
+    if (!bot) return;
+
+    const isRunning = bot.status === 'متصل' || bot.status === 'يحاول الاتصال' || bot.status === 'اعادة الاتصال';
+    if (isRunning) {
+      socket.emit('stop_bot', bot.id);
+    } else {
+      socket.emit('start_bot', bot);
+    }
+  }
+
+  function deleteBot(botId) {
+    if (!confirm('هل أنت متأكد من حذف هذا البوت؟')) return;
+    socket.emit('stop_bot', botId);
+    appData.bots = appData.bots.filter(b => b.id !== botId);
+    saveData();
+    renderBots();
+  }
+
+  function openSettings(botId) {
+    currentEditingBotId = botId;
+    const bot = appData.bots.find(b => b.id === botId);
+    if (!bot) return;
+
+    document.getElementById('dashboard-view').classList.add('hidden');
+    document.getElementById('settings-view').classList.remove('hidden');
+
+    document.getElementById('set-head-img').src = bot.headImg;
+    document.getElementById('set-title-name').innerText = bot.name;
+    document.getElementById('set-name').value = bot.name;
+    document.getElementById('set-ip').value = bot.ip;
+    document.getElementById('set-port').value = bot.port;
+    document.getElementById('set-version').value = bot.version;
+
+    updateStatusUI(bot);
+    renderAutoMessages(bot);
+    renderLogs(bot);
+  }
+
+  function backToDashboard() {
+    currentEditingBotId = null;
+    showDashboard();
+  }
+
+  function saveCurrentSettings() {
+    const bot = appData.bots.find(b => b.id === currentEditingBotId);
+    if (!bot) return;
+
+    bot.name = document.getElementById('set-name').value || 'AFK BOT';
+    bot.ip = document.getElementById('set-ip').value;
+    bot.port = document.getElementById('set-port').value;
+    bot.version = document.getElementById('set-version').value;
+
+    document.getElementById('set-title-name').innerText = bot.name;
+    saveData();
+  }
+
+  function addAutoMessage() {
+    const bot = appData.bots.find(b => b.id === currentEditingBotId);
+    if (!bot) return;
+
+    const textInput = document.getElementById('new-auto-msg');
+    const secInput = document.getElementById('new-auto-sec');
+    const text = textInput.value.trim();
+    const interval = parseInt(secInput.value);
+
+    if (!text || !interval || interval < 1) {
+      alert('يرجى كتابة الرسالة وعدد الثواني الفاصلة بشكل صحيح.');
+      return;
+    }
+
+    bot.autoMessages.push({ text, interval });
+    textInput.value = '';
+    secInput.value = '';
+    saveData();
+    renderAutoMessages(bot);
+  }
+
+  function removeAutoMessage(index) {
+    const bot = appData.bots.find(b => b.id === currentEditingBotId);
+    if (!bot) return;
+    bot.autoMessages.splice(index, 1);
+    saveData();
+    renderAutoMessages(bot);
+  }
+
+  function renderAutoMessages(bot) {
+    const list = document.getElementById('auto-msg-list');
+    list.innerHTML = '';
+    bot.autoMessages.forEach((m, idx) => {
+      const li = document.createElement('li');
+      li.innerHTML = `
+        <span>💬 <strong>${m.text}</strong> <small style="color:var(--muted)">(كل ${m.interval} ثانية)</small></span>
+        <button class="btn-danger" style="padding: 4px 10px;" onclick="removeAutoMessage(${idx})">حذف</button>
+      `;
+      list.appendChild(li);
+    });
+  }
+
+  function handleSkinUpload(event) {
+    const file = event.target.files[0];
+    if (!file) return;
+
+    const bot = appData.bots.find(b => b.id === currentEditingBotId);
+    if (!bot) return;
+
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      extractHeadFromSkin(e.target.result, (headDataUrl) => {
+        bot.headImg = headDataUrl;
+        document.getElementById('set-head-img').src = headDataUrl;
+        saveData();
+      });
+    };
+    reader.readAsDataURL(file);
+  }
+
+  function sendManualChat() {
+    const bot = appData.bots.find(b => b.id === currentEditingBotId);
+    if (!bot) return;
+
+    const input = document.getElementById('manual-chat-input');
+    const message = input.value.trim();
+    if (!message) return;
+
+    socket.emit('send_chat', { botId: bot.id, message });
+    input.value = '';
+  }
+
+  function updateStatusUI(bot) {
+    const badge = document.getElementById('set-status-badge');
+    if (!badge) return;
+    badge.innerText = bot.status;
+    badge.className = 'status-badge ' + (
+      bot.status === 'متصل' ? 'status-online' :
+      (bot.status === 'غير متصل' ? 'status-offline' : 'status-connecting')
+    );
+  }
+
+  function renderLogs(bot) {
+    const box = document.getElementById('set-logs');
+    if (!box) return;
+    box.innerHTML = bot.logs.map(l => `<div class="log-line">${l}</div>`).join('');
+    box.scrollTop = box.scrollHeight;
+  }
+
+  socket.on('bot_update', ({ botId, status, logMessage }) => {
+    const bot = appData.bots.find(b => b.id === botId);
+    if (!bot) return;
+
+    bot.status = status;
+    if (logMessage) {
+      const time = new Date().toLocaleTimeString();
+      bot.logs.push(`[${time}] ${logMessage}`);
+      if (bot.logs.length > 50) bot.logs.shift();
+    }
+    saveData();
+
+    if (currentEditingBotId === botId) {
+      updateStatusUI(bot);
+      renderLogs(bot);
+    } else {
+      renderBots();
+    }
+  });
+
+  init();
+</script>
+</body>
+</html>
